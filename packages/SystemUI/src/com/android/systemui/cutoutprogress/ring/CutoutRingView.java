@@ -186,6 +186,56 @@ public final class CutoutRingView extends View {
         mRenderer = new CircleRingRenderer();
         mBadge = new CountBadgePainter(mDp);
         initPaints();
+        updateVisibility();
+    }
+
+    /** Every state change that affects drawing invalidates, so the window follows it here. */
+    @Override
+    public void invalidate() {
+        updateVisibility();
+        super.invalidate();
+    }
+
+    /** Drops the window's layer while there is nothing to draw, so it is not composed. */
+    private void updateVisibility() {
+        // The View constructor can invalidate before our fields are set.
+        if (mAnim == null) return;
+        final int visibility = hasContent() ? VISIBLE : GONE;
+        if (getVisibility() != visibility) setVisibility(visibility);
+    }
+
+    private boolean hasContent() {
+        return mAnim.isErrorAnimating || shouldDrawProgress() || shouldDrawCharging()
+                || shouldDrawBatteryIndicator() || mMusicPlaying;
+    }
+
+    private int getEffectiveProgress() {
+        return mAnim.isGeometryPreviewActive() ? 100
+                : mAnim.isDynamicPreviewActive() ? mAnim.previewProgress
+                : mProgress;
+    }
+
+    private boolean shouldDrawProgress() {
+        final int pct = getEffectiveProgress();
+        final boolean burnedOut = pct > 0 && pct < 100
+                && mLastProgressMs > 0
+                && System.currentTimeMillis() - mLastProgressMs >= BURN_IN_HIDE_MS;
+        return mAnim.isFinishAnimating
+                || mAnim.isGeometryPreviewActive()
+                || mAnim.isDynamicPreviewActive()
+                || (pct > 0 && pct < 100 && !burnedOut)
+                || mPendingFinish != null;
+    }
+
+    private boolean shouldDrawCharging() {
+        return mIsCharging && sCfgChargingRing && !mAnim.isFinishAnimating
+                && !mAnim.isErrorAnimating && getEffectiveProgress() == 0 && mProgress == 0;
+    }
+
+    private boolean shouldDrawBatteryIndicator() {
+        return mIsBatteryIndicatorActive && !mIsCharging
+                && !mAnim.isFinishAnimating && !mAnim.isErrorAnimating
+                && getEffectiveProgress() == 0 && mProgress == 0;
     }
 
     public void applySettings(CutoutProgressSettings s) {
@@ -515,6 +565,8 @@ public final class CutoutRingView extends View {
     @Override
     protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
+        // Rotation and resolution changes may not reach the window while it is hidden.
+        if (visibility == VISIBLE) updateCutoutGeometry();
         if (visibility == VISIBLE && isDisplayInteractive()) {
             if (mChargingPulseLoop) startChargingPulseCycle();
         } else {
@@ -729,27 +781,10 @@ public final class CutoutRingView extends View {
             return;
         }
 
-        int effectivePct = mAnim.isGeometryPreviewActive() ? 100
-                : mAnim.isDynamicPreviewActive() ? mAnim.previewProgress
-                : mProgress;
-
-        boolean burnedOut = effectivePct > 0 && effectivePct < 100
-                && mLastProgressMs > 0
-                && System.currentTimeMillis() - mLastProgressMs >= BURN_IN_HIDE_MS;
- 
-        boolean shouldDraw = mAnim.isFinishAnimating
-                || mAnim.isGeometryPreviewActive()
-                || mAnim.isDynamicPreviewActive()
-                || (effectivePct > 0 && effectivePct < 100 && !burnedOut)
-                || mPendingFinish != null;
- 
-        boolean showCharging = mIsCharging && sCfgChargingRing && !mAnim.isFinishAnimating
-                && !mAnim.isErrorAnimating && effectivePct == 0 && mProgress == 0;
-
-        boolean showBatteryIndicator = mIsBatteryIndicatorActive && !mIsCharging
-                && !mAnim.isFinishAnimating && !mAnim.isErrorAnimating
-                && effectivePct == 0 && mProgress == 0;
-
+        int effectivePct = getEffectiveProgress();
+        boolean shouldDraw = shouldDrawProgress();
+        boolean showCharging = shouldDrawCharging();
+        boolean showBatteryIndicator = shouldDrawBatteryIndicator();
         boolean showMusicRing = mMusicPlaying && !shouldDraw
                 && !showCharging && !showBatteryIndicator;
 
