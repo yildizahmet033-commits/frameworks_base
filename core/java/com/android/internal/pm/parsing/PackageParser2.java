@@ -124,7 +124,9 @@ public class PackageParser2 implements AutoCloseable {
 
         if (useCaches && mCacher != null) {
             ParsedPackage parsed = mCacher.getCachedResult(packageFile, flags);
-            if (parsed != null) {
+            // A static overlay may require a system property whose value has changed since the
+            // result was cached, so always parse those again.
+            if (parsed != null && !(parsed.isResourceOverlay() && parsed.isOverlayIsStatic())) {
                 return parsed;
             }
         }
