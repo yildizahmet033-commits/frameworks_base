@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.android.systemui.axdynamicbar.ui.compose.PlaybackBars
 import com.android.systemui.common.shared.model.Icon as IconModel
 import com.android.systemui.common.ui.compose.Icon
 import com.android.systemui.res.R
@@ -400,11 +401,7 @@ fun StatusBarDynamicIslandChip(
                     }
                 } else if (popupContent.model.isPlaying) {
                     UprightContent {
-                        AudioReactiveBars(
-                            isPlaying = true,
-                            color = chipContentColor,
-                            artworkDrawable = artworkDrawable,
-                        )
+                        PlaybackBars(color = chipContentColor, artwork = artworkDrawable)
                     }
                 } else if (pageCount > 1) {
                     UprightContent {
